@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jetson 协议层性能测试台</title>
+  <link rel="icon" href="/mscape_logo.png" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("mscape_theme");
+        document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+      } catch (_e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="/mscape_logo.png" alt="MSCAPE 灵境智源" style="height:28px;max-width:152px;object-fit:contain;" />
+      <div>
+        <span class="brand-title" id="brandTitle">Jetson 协议层性能测试台</span>
+        <span class="brand-sub" id="brandSub">DVT 深度协议压测与性能分析系统</span>
+      </div>
+      <span class="badge" id="verBadge">v1.0.2</span>
+      <span class="badge" id="rootBadge">检查权限...</span>
+    </div>
+    <div class="topbar-controls">
+      <label>机型配置:
+        <select id="profileSelect" style="min-width:175px;max-width:230px;"></select>
+      </label>
+      <input type="file" id="profileImportFile" accept=".json" multiple style="display:none" onchange="handleImportProfileFile(this)" />
+      <button class="btn-sm" onclick="document.getElementById('profileImportFile').click()" title="支持直接批量导入产线版同一套型号 .json 配置文件">📥 导入配置</button>
+      <div class="seg-group" id="presetSeg" title="切换压测深度档位">
+        <button class="seg-btn" data-preset="quick" onclick="setBenchPreset('quick')">快速摸底</button>
+        <button class="seg-btn active" data-preset="standard" onclick="setBenchPreset('standard')">标准 DVT</button>
+        <button class="seg-btn" data-preset="extreme" onclick="setBenchPreset('extreme')">极限烤机</button>
+      </div>
+      <button class="btn-success" id="btnStartSuite" onclick="startSelectedSuite()">▶ 全套协议压测</button>
+      <button class="btn-danger" id="btnStopBench" onclick="stopBench()">⏹ 停止</button>
+      <button class="btn-primary btn-sm" onclick="generateDvtReportNow()">📄 生成 DVT 报告</button>
+      <span class="badge" id="runnerStatusBadge">待机</span>
+      <button type="button" class="theme-icon-btn" id="btnThemeToggle" onclick="toggleTheme()" title="当前：浅色模式（点击切换暗色）" aria-label="切换浅色或暗色主题" aria-pressed="false">
+        <svg class="theme-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <g class="icon-sun">
+            <circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.32" />
+            <circle cx="12" cy="12" r="4.4" fill="currentColor" />
+            <g stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <line x1="12" y1="1.8" x2="12" y2="4.1" />
+              <line x1="12" y1="19.9" x2="12" y2="22.2" />
+              <line x1="4.79" y1="4.79" x2="6.41" y2="6.41" />
+              <line x1="17.59" y1="17.59" x2="19.21" y2="19.21" />
+              <line x1="1.8" y1="12" x2="4.1" y2="12" />
+              <line x1="19.9" y1="12" x2="22.2" y2="12" />
+              <line x1="4.79" y1="19.21" x2="6.41" y2="17.59" />
+              <line x1="17.59" y1="6.41" x2="19.21" y2="4.79" />
+            </g>
+          </g>
+          <path class="icon-moon" d="M20.35 14.35A8.5 8.5 0 0 1 9.65 3.65a8.5 8.5 0 1 0 10.7 10.7z" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
+  </header>
+  <div class="progress-strip"><div class="progress-fill" id="globalProgressBar"></div></div>
+
+  <div class="workspace">
+    <nav class="sidebar" id="sidebarNav">
+      <div class="sidebar-menu">
+        <div class="nav-item active" data-tab="overview"><span>📊 性能总览与套件调度</span><span class="badge" id="nav-badge-overview">-</span></div>
+        <div class="nav-item" data-tab="config"><span>📂 配置文件管理</span><span class="badge" id="nav-badge-config">-</span></div>
+        <div class="nav-divider">协议层深度压测 (9大接口)</div>
+        <div class="nav-item" data-tab="gpio"><span>💡 (1) GPIO 时序与扫频</span><span class="badge" id="nav-badge-gpio">-</span></div>
+        <div class="nav-item" data-tab="serial"><span>🔌 (2) COM 485/232 误码</span><span class="badge" id="nav-badge-serial">-</span></div>
+        <div class="nav-item" data-tab="can"><span>🚗 (3) CAN / CANFD 负载</span><span class="badge" id="nav-badge-can">-</span></div>
+        <div class="nav-item" data-tab="usb"><span>🔋 (4) USB 3.2 吞吐稳态</span><span class="badge" id="nav-badge-usb">-</span></div>
+        <div class="nav-item" data-tab="ethernet"><span>🌐 (5) Ethernet 深度打流</span><span class="badge" id="nav-badge-ethernet">-</span></div>
+        <div class="nav-item" data-tab="spi"><span>📡 (6) SPI 频率与误码</span><span class="badge" id="nav-badge-spi">-</span></div>
+        <div class="nav-item" data-tab="i2c"><span>📟 (7) I2C 事务与 NACK</span><span class="badge" id="nav-badge-i2c">-</span></div>
+        <div class="nav-item" data-tab="modem5g"><span>📶 (8) 5G 模组协议射频</span><span class="badge" id="nav-badge-modem5g">-</span></div>
+        <div class="nav-item" data-tab="pcie_wifi"><span>🚀 (9) PCIe/NVMe & WiFi</span><span class="badge" id="nav-badge-pcie_wifi">-</span></div>
+        <div class="nav-divider">研发验证与诊断</div>
+        <div class="nav-item" data-tab="interference"><span>⚡ (10) 多接口并发干扰</span><span class="badge" id="nav-badge-interference">-</span></div>
+        <div class="nav-item" data-tab="reports"><span>📈 基线对比 & DVT 报告</span></div>
+        <div class="nav-item" data-tab="diag"><span>🔎 拓扑 / dmesg / 离线包</span></div>
+      </div>
+      <div class="sidebar-footer">
+        <div>协议性能台: <b id="footerAppVer">v1.0.2</b></div>
+        <div>DEB 包: <span id="footerDebVer">检查中...</span></div>
+        <div class="text-muted">独立端口 :8688 (与产线版并存)</div>
+      </div>
+    </nav>
+
+    <div class="main-col">
+      <main class="content">
+        <!-- 0. 性能总览 -->
+        <section class="section active" id="tab-overview">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📊 协议层性能测试总览 & 研发 DVT 调度台</div>
+              <div class="section-sub" id="overviewSubText">支持直接导入产线版同一套型号 .json 配置文件，定量测量吞吐极限、P99 延迟抖动、误码率(BER)及底层硬件错误帧。</div>
+            </div>
+            <div class="row">
+              <button class="btn-sm" onclick="refreshHardwareDiscover()">🔄 刷新硬件探测</button>
+              <button class="btn-sm" onclick="clearBenchResults()">🧹 清空当前结果</button>
+              <button class="btn-primary btn-sm" onclick="promptSaveBaseline()">📌 存为性能基线</button>
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-bottom:12px;">
+            <div class="kpi"><div class="kpi-label">平台与系统</div><div class="kpi-val" style="font-size:13.5px" id="ovBoardInfo">读取中...</div></div>
+            <div class="kpi"><div class="kpi-label">实时 CPU / GPU 负载</div><div class="kpi-val" id="ovCpuGpu">-</div></div>
+            <div class="kpi"><div class="kpi-label">实时最高温度 / 功耗</div><div class="kpi-val" id="ovTempPower">-</div></div>
+            <div class="kpi"><div class="kpi-label">当前压测进度</div><div class="kpi-val" style="font-size:13px" id="ovProgressText">待机</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>🎯 勾选参与全套 DVT 协议压测的接口模块</span>
+              <div class="row">
+                <button class="btn-sm" onclick="toggleAllSuiteChecks(true)">全选</button>
+                <button class="btn-sm" onclick="toggleAllSuiteChecks(false)">全不选</button>
+                <button class="btn-success btn-sm" onclick="startSelectedSuite()">▶ 开始运行勾选项</button>
+              </div>
+            </div>
+            <div class="row" id="suiteCheckboxes">
+              <label><input type="checkbox" class="suite-chk" value="gpio" checked> (1) GPIO 时序</label>
+              <label><input type="checkbox" class="suite-chk" value="serial" checked> (2) COM 485/232</label>
+              <label><input type="checkbox" class="suite-chk" value="can" checked> (3) CAN/CANFD</label>
+              <label><input type="checkbox" class="suite-chk" value="usb" checked> (4) USB 3.2</label>
+              <label><input type="checkbox" class="suite-chk" value="ethernet" checked> (5) Ethernet</label>
+              <label><input type="checkbox" class="suite-chk" value="spi"> (6) SPI 扫频</label>
+              <label><input type="checkbox" class="suite-chk" value="i2c"> (7) I2C NACK</label>
+              <label><input type="checkbox" class="suite-chk" value="modem5g" checked> (8) 5G 模组</label>
+              <label><input type="checkbox" class="suite-chk" value="pcie_wifi" checked> (9) PCIe/NVMe & WiFi</label>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><span>📋 各接口协议测试汇总矩阵</span></div>
+              <div style="overflow-x:auto;">
+                <table>
+                  <thead><tr><th>接口模块</th><th>评级</th><th>核心定量摘要</th><th>耗时</th><th>操作</th></tr></thead>
+                  <tbody id="overviewResultsBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>🌡️ 压测期间系统温度(°C) & 功耗(W) 叠加曲线</span></div>
+              <div id="ovJtopChartBox" class="chart-box text-muted">启动任意协议压测后自动实时绘制 jtop 温度/功耗曲线</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 配置文件管理（与产线版 JSON 100% 互通） -->
+        <section class="section" id="tab-config">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📂 配置文件与多硬件版本管理（与产线版 100% 互通）</div>
+              <div class="section-sub">可直接批量导入产线版导出的 .json 型号配置文件，按系列/机型自动归类不同硬件版本，支持选用、复制新版与差异对比。</div>
+            </div>
+            <div class="row">
+              <button class="btn-primary btn-sm" onclick="document.getElementById('profileImportFile').click()">📥 批量导入 (.json)</button>
+              <button class="btn-sm" onclick="downloadJsonTemplate()">📋 下载标准模板</button>
+              <button class="btn-sm" onclick="openProfileDiffModal()">⚖️ 版本差异对比</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">
+              <div class="row"><span>📚 已保存配置文件库</span><span class="badge" id="cfgLibCountBadge">0 份</span></div>
+              <div class="row">
+                <div class="cfg-series-tabs" id="cfgSeriesTabs"></div>
+                <input type="text" id="cfgSearchInput" placeholder="搜索机型 / 版本 / 备注..." style="width:180px" oninput="renderProfileManagerList()">
+              </div>
+            </div>
+            <div class="cfg-lib-grid" id="cfgProfileLibBody"></div>
+          </div>
+          <div class="card" id="cfgPreviewCard" style="display:none;">
+            <div class="card-title">
+              <span id="cfgPreviewTitle">当前选中配置 JSON 源码（可直接修改并保存）</span>
+              <div class="row">
+                <button class="btn-primary btn-sm" onclick="saveRawProfileJson()">💾 保存修改</button>
+                <button class="btn-success btn-sm" onclick="openDeriveProfileModal()">📋 复制派生新版</button>
+              </div>
+            </div>
+            <textarea id="cfgJsonEditor" class="mono" rows="16" style="width:100%;line-height:1.45;"></textarea>
+          </div>
+        </section>
+
+        <!-- (1) GPIO -->
+        <section class="section" id="tab-gpio">
+          <div class="section-header">
+            <div>
+              <div class="section-title">💡 (1) GPIO 协议时序、阶梯扫频与抗毛刺测试</div>
+              <div class="section-sub">测光耦/驱动 100% 可靠翻转上限频率、DO→DI 微秒级延迟抖动分布(P50/P99/Jitter)、静态毛刺及示波器方波发生器模式。</div>
+            </div>
+            <div class="row">
+              <button class="btn-success" onclick="runSingleBench('gpio')">▶ 运行 GPIO 协议压测</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>模式:
+                <select id="p_gpio_mode">
+                  <option value="full">完整协议压测 (延迟+扫频+毛刺)</option>
+                  <option value="square_wave">示波器方波发生器 (50%占空比)</option>
+                </select>
+              </label>
+              <label>延迟采样数: <input type="number" id="p_gpio_samples" value="200" style="width:72px"></label>
+              <label>扫频档位(Hz): <input type="text" id="p_gpio_freqs" value="10,50,100,250,500,1000,2000,5000" style="width:210px"></label>
+              <label>毛刺静置(s): <input type="number" id="p_gpio_glitch" value="1.0" step="0.2" style="width:64px"></label>
+              <label>方波频率(Hz): <input type="number" id="p_gpio_wave_hz" value="500" style="width:72px"></label>
+              <label>方波时长(s): <input type="number" id="p_gpio_wave_dur" value="5" style="width:58px"></label>
+            </div>
+          </div>
+          <div id="result-gpio"></div>
+        </section>
+
+        <!-- (2) Serial 485/232 -->
+        <section class="section" id="tab-serial">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🔌 (2) COM 口 (RS485 / RS232) 波特率扫频、误码率与换向极限</div>
+              <div class="section-sub">PRBS-16 + Modbus CRC16 逐比特 BER 校验，直接调用内核 TIOCGICOUNT 读取硬件 Framing/Overrun 错，探测 485 半双工最小安全切换间隔。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('serial')">▶ 运行串口协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>工作模式:
+                <select id="p_serial_mode"><option value="rs485">RS485 差分对测</option><option value="rs232">RS232 自回环</option></select>
+              </label>
+              <label>波特率阶梯: <input type="text" id="p_serial_bauds" value="9600,115200,230400,460800,921600" style="width:230px"></label>
+              <label>帧长(B): <input type="number" id="p_serial_fsize" value="128" style="width:68px"></label>
+              <label>每档帧数: <input type="number" id="p_serial_fcnt" value="30" style="width:64px"></label>
+              <label><input type="checkbox" id="p_serial_turnaround" checked> 探测 485 最小切换间隔</label>
+            </div>
+          </div>
+          <div id="result-serial"></div>
+        </section>
+
+        <!-- (3) CAN / CANFD -->
+        <section class="section" id="tab-can">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🚗 (3) CAN / CANFD 总线负载阶梯与协议错误帧压测</div>
+              <div class="section-sub">SocketCAN 原生错误帧监控 (CAN_RAW_ERR_FILTER) + TEC/REC/Bus-Off 状态机 + 10%→95% 负载丢帧率与传输延迟分布。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('can')">▶ 运行 CAN/CANFD 压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>负载阶梯(%): <input type="text" id="p_can_loads" value="10,30,50,70,85,95" style="width:170px"></label>
+              <label>每档时长(s): <input type="number" id="p_can_dur" value="1.5" step="0.5" style="width:66px"></label>
+              <label>CANFD DLC(B): <input type="number" id="p_can_dlc" value="64" style="width:62px"></label>
+              <label>采样点(留空默认): <input type="text" id="p_can_sp" placeholder="如 0.80" style="width:76px"></label>
+            </div>
+          </div>
+          <div id="result-can"></div>
+        </section>
+
+        <!-- (4) USB -->
+        <section class="section" id="tab-usb">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🔋 (4) USB (2.0 / 3.2) 绕缓存吞吐、4K IOPS 与多口并发降速监测</div>
+              <div class="section-sub">校验 480M/5G/10G 与 UASP/BOT 协议，O_DIRECT 绕过 Linux 内存缓存测真实带宽与 4K P99 延迟，同步抓 dmesg 复位与降速。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('usb')">▶ 运行 USB 协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>顺序测试量(MB): <input type="number" id="p_usb_seqmb" value="128" style="width:74px"></label>
+              <label>4K 随机次数: <input type="number" id="p_usb_rand" value="400" style="width:74px"></label>
+              <label><input type="checkbox" id="p_usb_concurrent" checked> 多 USB 口全并发压测</label>
+              <label>指定路径(留空自动): <input type="text" id="p_usb_mp" placeholder="自动识别已挂载 USB 盘" style="width:190px"></label>
+            </div>
+            <div class="text-muted mt-8" id="discUsbSummary">正在探测已接入 USB 存储设备...</div>
+          </div>
+          <div id="result-usb"></div>
+        </section>
+
+        <!-- (5) Ethernet -->
+        <section class="section" id="tab-ethernet">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🌐 (5) Ethernet (1G / 2.5G / 10G) TCP 双向、UDP 大小包与 CRC 错包压测</div>
+              <div class="section-sub">TCP 双向+重传监控、RFC2544 风格 UDP 64B/512B/1470B PPS/抖动/丢包、ethtool -S 底层 CRC 错包差值，支持双网口 netns 隔离自环。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('ethernet')">▶ 运行以太网协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>测试网口: <select id="p_eth_iface" style="width:120px"></select></label>
+              <label>对端 IP(留空本机环回): <input type="text" id="p_eth_ip" placeholder="如 10.10.1.89" style="width:130px"></label>
+              <label>端口: <input type="number" id="p_eth_port" value="5201" style="width:68px"></label>
+              <label>时长(s): <input type="number" id="p_eth_dur" value="8" style="width:58px"></label>
+              <label>并行流: <input type="number" id="p_eth_par" value="4" style="width:54px"></label>
+              <label>UDP目标(Mbps): <input type="number" id="p_eth_udpbw" value="500" style="width:72px"></label>
+              <label><input type="checkbox" id="p_eth_udp" checked> UDP 64B/512B/1470B 矩阵</label>
+            </div>
+            <div class="row mt-8">
+              <label><input type="checkbox" id="p_eth_netns"> 启用双网口 Linux netns 隔离自环（一根网线短接板卡双口真物理测试）</label>
+              <label>对端网口: <select id="p_eth_peer" style="width:120px"></select></label>
+            </div>
+          </div>
+          <div id="result-ethernet"></div>
+        </section>
+
+        <!-- (6) SPI -->
+        <section class="section" id="tab-spi">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📡 (6) SPI 时钟频率阶梯扫频、比特误码率与吞吐压测</div>
+              <div class="section-sub">1M→40MHz 阶梯扫频找 0 误码最高可靠频率，对比大包 DMA 有效吞吐与 16B 小包 CS 切换延迟。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('spi')">▶ 运行 SPI 协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>测试方式:
+                <select id="p_spi_type"><option value="loopback">MOSI↔MISO 短接回环 (推荐极限测)</option><option value="sensor">挂传感器连续读 ID 模式</option></select>
+              </label>
+              <label>SPI Mode:
+                <select id="p_spi_mode"><option value="0">Mode 0</option><option value="1">Mode 1</option><option value="2">Mode 2</option><option value="3">Mode 3</option></select>
+              </label>
+              <label>频率阶梯(MHz): <input type="text" id="p_spi_freqs" value="1,5,10,20,30,40" style="width:165px"></label>
+              <label>块大小(B): <input type="number" id="p_spi_bsize" value="2048" style="width:74px"></label>
+              <label>每档轮次: <input type="number" id="p_spi_rounds" value="25" style="width:62px"></label>
+            </div>
+          </div>
+          <div id="result-spi"></div>
+        </section>
+
+        <!-- (7) I2C -->
+        <section class="section" id="tab-i2c">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📟 (7) I2C 总线频率核验、高频只读 TPS 与 NACK 率测试</div>
+              <div class="section-sub">核验设备树 100k/400k/1MHz 总线时钟，连续高频只读事务统计 TPS、单事务耗时 P99 与 NACK/总线超时率。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('i2c')">▶ 运行 I2C 协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>每总线连续只读事务数: <input type="number" id="p_i2c_tx" value="500" style="width:82px"></label>
+              <label>指定总线号(留空按配置): <input type="text" id="p_i2c_bus" placeholder="如 7" style="width:76px"></label>
+              <label>指定从机地址(选填): <input type="text" id="p_i2c_addr" placeholder="如 0x3C" style="width:82px"></label>
+            </div>
+          </div>
+          <div id="result-i2c"></div>
+        </section>
+
+        <!-- (8) 5G 模组 -->
+        <section class="section" id="tab-modem5g">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📶 (8) 5G 模组协议层、AT 射频体检与数据面吞吐压测</div>
+              <div class="section-sub">核查 USB3 5Gbps 防降速 USB2、AT 解析 5G SA/NSA 制式/Band/RSRP/RSRQ/SINR/模组温度、绑定 5G 网卡测延迟抖动与上下行吞吐。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('modem5g')">▶ 运行 5G 协议压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>模组关键词: <input type="text" id="p_5g_kw" value="RM500U-CNV" style="width:125px"></label>
+              <label>AT 串口(留空自动): <input type="text" id="p_5g_at" placeholder="如 /dev/ttyUSB2" style="width:125px"></label>
+              <label>Ping 目标: <input type="text" id="p_5g_ping" value="223.5.5.5" style="width:115px"></label>
+              <label>Ping 包数: <input type="number" id="p_5g_pcnt" value="40" style="width:62px"></label>
+              <label>iperf3 对端(选填): <input type="text" id="p_5g_iperf" placeholder="私有测速服务器IP" style="width:135px"></label>
+              <label>HTTP测速URL(选填): <input type="text" id="p_5g_http" placeholder="https://..." style="width:165px"></label>
+              <label><input type="checkbox" id="p_5g_reconn"> 测 AT+CFUN 软复位重连耗时</label>
+            </div>
+            <div class="text-muted mt-8" id="disc5gSummary">正在探测板载 5G 模组...</div>
+          </div>
+          <div id="result-modem5g"></div>
+        </section>
+
+        <!-- (9) PCIe / NVMe & WiFi -->
+        <section class="section" id="tab-pcie_wifi">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🚀 (9) PCIe 链路 AER 误码 / NVMe 与 WiFi 协议性能测试</div>
+              <div class="section-sub">对比 PCIe LnkCap 与 LnkSta 抓降宽/降速，监控 AER 纠错/不可纠错差值，测 NVMe 顺序+4K IOPS 与 WiFi MCS/RSSI/延迟。</div>
+            </div>
+            <button class="btn-success" onclick="runSingleBench('pcie_wifi')">▶ 运行 PCIe/NVMe & WiFi 压测</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <label>范围:
+                <select id="p_pw_mode"><option value="both">PCIe/NVMe + WiFi 全部</option><option value="pcie_nvme">仅 PCIe & NVMe</option><option value="wifi">仅 WiFi</option></select>
+              </label>
+              <label>NVMe 压测目录: <input type="text" id="p_pw_dir" value="/tmp" style="width:120px"></label>
+              <label>NVMe 读写量(MB): <input type="number" id="p_pw_mb" value="256" style="width:74px"></label>
+              <label>WiFi Ping目标: <input type="text" id="p_pw_wping" value="223.5.5.5" style="width:115px"></label>
+              <label>WiFi iperf3对端(选填): <input type="text" id="p_pw_wiperf" placeholder="留空仅测延迟" style="width:125px"></label>
+            </div>
+          </div>
+          <div id="result-pcie_wifi"></div>
+        </section>
+
+        <!-- (10) 多接口并发交叉干扰 -->
+        <section class="section" id="tab-interference">
+          <div class="section-header">
+            <div>
+              <div class="section-title">⚡ (10) 多接口并发交叉干扰对照实验（空载基线 vs 全负载并发）</div>
+              <div class="section-sub">自动先跑一轮空载单测基线，再叠加 CPU + 内置 GPU CUBLAS + 全选接口并发满载，计算性能劣化百分比与新增协议错误数。</div>
+            </div>
+            <button class="btn-warn" onclick="runSingleBench('interference')">⚡ 启动交叉干扰对照实验</button>
+          </div>
+          <div class="card">
+            <div class="row">
+              <b>参与并发对比的接口：</b>
+              <label><input type="checkbox" class="intf-chk" value="gpio" checked> GPIO</label>
+              <label><input type="checkbox" class="intf-chk" value="serial" checked> COM 485/232</label>
+              <label><input type="checkbox" class="intf-chk" value="can" checked> CAN/CANFD</label>
+              <label><input type="checkbox" class="intf-chk" value="ethernet" checked> Ethernet</label>
+              <label><input type="checkbox" class="intf-chk" value="usb"> USB 3.2</label>
+              <label><input type="checkbox" class="intf-chk" value="spi"> SPI</label>
+              <label><input type="checkbox" class="intf-chk" value="i2c"> I2C</label>
+              <label><input type="checkbox" class="intf-chk" value="modem5g"> 5G 模组</label>
+              <span style="width:1px;height:18px;background:var(--border-strong);"></span>
+              <label><input type="checkbox" id="p_intf_cpu" checked> 叠加 CPU 满载</label>
+              <label><input type="checkbox" id="p_intf_gpu" checked> 叠加内置 GPU CUBLAS</label>
+            </div>
+          </div>
+          <div id="result-interference"></div>
+        </section>
+
+        <!-- 基线对比 & DVT 报告 -->
+        <section class="section" id="tab-reports">
+          <div class="section-header">
+            <div>
+              <div class="section-title">📈 硬件版本性能基线对比 & DVT 研发报告中心</div>
+              <div class="section-sub">可将黄金样机/旧版本（如 N210-A1.0）结果存为基线，新版（如 N210-A1.2）测完一键输出升降对比表并导出自包含 HTML + CSV + JSON 报告。</div>
+            </div>
+            <div class="row">
+              <button class="btn-primary btn-sm" onclick="promptSaveBaseline()">📌 将当前结果存为基线</button>
+              <button class="btn-success btn-sm" onclick="generateDvtReportNow()">📄 生成 DVT 报告 (HTML+CSV+JSON)</button>
+              <button class="btn-sm" onclick="refreshBaselinesAndReports()">🔄 刷新列表</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>⚖️ 当前实测 vs 已保存基线对比</span>
+              <div class="row">
+                <label>选择对比基线: <select id="baselineSelect" style="min-width:220px"></select></label>
+                <button class="btn-primary btn-sm" onclick="runBaselineCompare()">⚖️ 对比性能差异</button>
+                <button class="btn-danger btn-sm" onclick="deleteSelectedBaseline()">🗑 删除所选基线</button>
+              </div>
+            </div>
+            <div id="baselineCompareBox" class="text-muted">先运行协议测试并保存一份基线后，即可在此对比新旧硬件版本或不同样机的性能差异。</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>📁 已生成 DVT 性能报告 (reports/)</span></div>
+            <table>
+              <thead><tr><th>报告文件名</th><th>大小</th><th>操作</th></tr></thead>
+              <tbody id="reportsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 拓扑 / dmesg / 离线工具 -->
+        <section class="section" id="tab-diag">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🔎 PCIe & USB 链路拓扑、内核 dmesg 与离线协议工具链</div>
+              <div class="section-sub">排查 5G/WiFi/NVMe/USB3 链路驱动问题，一键安装离线工具包或编译可选微秒级原生 C 探针。</div>
+            </div>
+            <div class="row">
+              <button class="btn-primary btn-sm" onclick="refreshDiagTab()">🔄 刷新拓扑与日志</button>
+              <button class="btn-success btn-sm" onclick="installOfflinePackagesNow()">📦 一键安装内置离线工具包</button>
+              <button class="btn-sm" onclick="compileNativeProbeNow()">⚙️ 就地编译原生 C 探针 (gcc)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>🧰 协议层核心依赖工具体检</span></div>
+            <div class="row" id="diagToolsBadges">检测中...</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><span>🔌 PCIe 设备链路与驱动</span></div>
+              <div style="max-height:260px;overflow-y:auto;">
+                <table><thead><tr><th>BDF</th><th>类别/名称</th><th>驱动</th><th>链路</th></tr></thead><tbody id="diagPciBody"></tbody></table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>🔋 USB 设备拓扑与速率</span></div>
+              <div style="max-height:260px;overflow-y:auto;">
+                <table><thead><tr><th>端口</th><th>VID:PID / 设备</th><th>速度</th><th>驱动</th></tr></thead><tbody id="diagUsbBody"></tbody></table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>🩺 实时内核日志关键错误 (dmesg)</span>
+              <div class="row">
+                <input type="text" id="dmesgFilterKw" placeholder="过滤关键字 (如 usb/can/pcie/5g)" style="width:190px" onchange="refreshDmesgOnly()">
+                <button class="btn-sm" onclick="refreshDmesgOnly()">刷新</button>
+                <button class="btn-sm" onclick="clearDmesgOnly()">清空缓存</button>
+              </div>
+            </div>
+            <pre id="diagDmesgBox" class="mono" style="background:var(--code-bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;max-height:240px;overflow:auto;font-size:11px;margin:0;"></pre>
+          </div>
+        </section>
+      </main>
+
+      <!-- 底部实时日志抽屉 -->
+      <div class="log-drawer" id="logDrawer">
+        <div class="log-header" onclick="toggleLogDrawer()">
+          <span>📜 协议压测实时日志 <span class="text-muted" id="logCount">(0 条)</span></span>
+          <div class="row" onclick="event.stopPropagation()">
+            <label><input type="checkbox" id="logAutoScroll" checked> 自动滚动</label>
+            <button class="btn-sm" onclick="clearLogs()">清空</button>
+            <button class="btn-sm" onclick="toggleLogDrawer()">折叠/展开</button>
+          </div>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用模态框 -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <span id="modalTitle">详情</span>
+        <button class="btn-sm" onclick="closeModal()">✕ 关闭</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+# === 1. 严禁追踪 Antigravity / AI Agent 工具、会话与 IDE 配置 ===
+.agent/
+.agents/
+.gemini/
+.claude/
+.cursor/
+.vscode/
+.idea/
+*.lnk
+
+# === 2. 严禁追踪含明文板卡 IP/账号密码的本地运行状态 ===
+.mscape_hub_state.json
+*ssh_profile*.json
+.env
+*.local.json
+
+# === 3. 严禁追踪构建中间产物、缓存与测试运行日志 ===
+build/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+logs/
+backups/
+reports/
+*.log
+*.tmp
+*.pkg
+
+# === 4. 二进制管理：main 分支保留源码与小型 .deb，忽略重复/大体积旧版部署 exe ===
+# （最新成品 .deb / .exe 会由发布脚本自动同步至专属 release 分支供同事直接拉取）
+dist/*_Win部署端*.exe
+**/dist/*_Win部署端*.exe
+*_新版.exe
+

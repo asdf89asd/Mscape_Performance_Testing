@@ -1,0 +1,8 @@
+{
+  "app_title": "Jetson 协议层性能测试台",
+  "app_subtitle": "DVT 深度协议压测与性能分析系统",
+  "company_name": "Mscape R&D Bench",
+  "logo_path": "/mscape_logo.png",
+  "show_logo": true,
+  "show_subtitle": true
+}

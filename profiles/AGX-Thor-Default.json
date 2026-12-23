@@ -1,0 +1,84 @@
+{
+  "model": "AGX-Thor-Default",
+  "series": "AGX/Jetson系列",
+  "product": "AGX-Thor",
+  "hw_rev": "Default",
+  "description": "NVIDIA Jetson AGX Thor 调试默认配置（4路CAN、mgbe0_0 + 4路I350千兆网口、3路SPI、ttyAMA串口）",
+  "gpio": {
+    "mode": "name",
+    "settle_ms": 100,
+    "marquee_delay_ms": 200,
+    "groups": [
+      {"id": 0, "enabled": true, "do_name": "PAA.00", "do_num": 512, "di_name": "PAA.01", "di_num": 513},
+      {"id": 1, "enabled": true, "do_name": "PAA.02", "do_num": 514, "di_name": "PAA.03", "di_num": 515},
+      {"id": 2, "enabled": true, "do_name": "PBB.00", "do_num": 520, "di_name": "PBB.01", "di_num": 521},
+      {"id": 3, "enabled": true, "do_name": "PCC.00", "do_num": 522, "di_name": "PCC.01", "di_num": 523}
+    ]
+  },
+  "serial": {
+    "baudrate": 115200,
+    "frame_count": 5,
+    "timeout_s": 1.0,
+    "rs485_level": 0,
+    "rs232_level": 1,
+    "gpio_mode": "name",
+    "rs485_groups": [
+      {"name": "组1 (ttyAMA5 <-> ttyAMA9)", "enabled": true, "port_a": "/dev/ttyAMA5", "gpio_a_name": "", "gpio_a_num": null, "port_b": "/dev/ttyAMA9", "gpio_b_name": "", "gpio_b_num": null}
+    ],
+    "rs232_groups": [
+      {"name": "ttyAMA5 自回环", "enabled": false, "port": "/dev/ttyAMA5", "gpio_name": "", "gpio_num": null}
+    ]
+  },
+  "spi": {
+    "auto_scan": true,
+    "devices": ["/dev/spidev0.0", "/dev/spidev1.0", "/dev/spidev3.0"],
+    "speed_hz": 2000000,
+    "mode": 0,
+    "sensor": "bme280"
+  },
+  "i2c": {
+    "auto_scan": true,
+    "oled_addr": "0x3C",
+    "oled_buses": [],
+    "gmsl_addr": "0x6B",
+    "gmsl_buses": [2],
+    "check_gmsl": false,
+    "oled_text": "THOR TEST OK"
+  },
+  "can": {
+    "frame_count": 10,
+    "timeout_s": 1.0,
+    "groups": [
+      {"name": "组1 (can0 <-> can1)", "enabled": true, "tx": "can0", "rx": "can1"},
+      {"name": "组2 (can2 <-> can3)", "enabled": true, "tx": "can2", "rx": "can3"}
+    ],
+    "profiles": [
+      {"label": "经典CAN 500K", "fd": false, "bitrate": 500000, "dbitrate": 0, "enabled": true},
+      {"label": "经典CAN 1M", "fd": false, "bitrate": 1000000, "dbitrate": 0, "enabled": false},
+      {"label": "CANFD 500K/2M", "fd": true, "bitrate": 500000, "dbitrate": 2000000, "enabled": false},
+      {"label": "CANFD 1M/5M", "fd": true, "bitrate": 1000000, "dbitrate": 5000000, "enabled": true}
+    ]
+  },
+  "usb": {
+    "expected_usb3_count": 0,
+    "expected_usb2_count": 0,
+    "min_speed_mbps": 5000
+  },
+  "wifi": {
+    "ssid": "",
+    "password": "",
+    "ping_target": "223.5.5.5",
+    "ping_count": 5,
+    "iperf_server_ip": "10.10.1.89",
+    "iperf_port": 5201,
+    "iperf_duration_s": 10,
+    "iperf_parallel": 4
+  },
+  "peripherals": {
+    "nvme_dev": "nvme0n1",
+    "modem_5g_keyword": "RM500U-CNV",
+    "expect_wifi": true,
+    "expect_nvme": true,
+    "expect_5g": true
+  }
+}

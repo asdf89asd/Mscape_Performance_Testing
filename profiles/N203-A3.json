@@ -1,0 +1,73 @@
+{
+  "model": "N203-A3",
+  "series": "N系列",
+  "product": "N203",
+  "hw_rev": "A3",
+  "description": "N203-A3 量产测试配置（8组DIDO引脚名、4口ttyTHS、SPI BME280、GMSL i2c-2/7、OLED i2c-8）",
+  "gpio": {
+    "mode": "name",
+    "settle_ms": 100,
+    "marquee_delay_ms": 200,
+    "groups": [
+      {"id": 0, "enabled": true, "do_name": "PQ.04", "do_num": 452, "di_name": "PA.01", "di_num": 349},
+      {"id": 1, "enabled": true, "do_name": "PN.02", "do_num": 434, "di_name": "PA.02", "di_num": 350},
+      {"id": 2, "enabled": true, "do_name": "PP.06", "do_num": 446, "di_name": "PZ.02", "di_num": 480},
+      {"id": 3, "enabled": true, "do_name": "PM.07", "do_num": 431, "di_name": "PZ.01", "di_num": 479},
+      {"id": 4, "enabled": true, "do_name": "PR.01", "do_num": 457, "di_name": "PX.07", "di_num": 469},
+      {"id": 5, "enabled": true, "do_name": "PG.03", "do_num": 386, "di_name": "PL.03", "di_num": 423},
+      {"id": 6, "enabled": true, "do_name": "PG.07", "do_num": 390, "di_name": "PAC.02", "di_num": 488},
+      {"id": 7, "enabled": true, "do_name": "PH.01", "do_num": 392, "di_name": "PAC.03", "di_num": 489}
+    ]
+  },
+  "serial": {
+    "baudrate": 115200,
+    "frame_count": 5,
+    "timeout_s": 1.0,
+    "rs485_level": 0,
+    "rs232_level": 1,
+    "gpio_mode": "name",
+    "rs485_groups": [
+      {"name": "组1 (COM1 <-> COM3)", "enabled": true, "port_a": "/dev/ttyTHS1", "gpio_a_name": "PAA.04", "gpio_a_num": 320, "port_b": "/dev/ttyTHS4", "gpio_b_name": "PBB.01", "gpio_b_num": 325},
+      {"name": "组2 (COM2 <-> COM4)", "enabled": true, "port_a": "/dev/ttyTHS5", "gpio_a_name": "PAA.07", "gpio_a_num": 323, "port_b": "/dev/ttyTHS2", "gpio_b_name": "PBB.00", "gpio_b_num": 324}
+    ],
+    "rs232_groups": []
+  },
+  "spi": {
+    "auto_scan": true,
+    "devices": ["/dev/spidev0.0", "/dev/spidev0.1"],
+    "speed_hz": 2000000,
+    "mode": 0,
+    "sensor": "bme280"
+  },
+  "i2c": {
+    "auto_scan": true,
+    "oled_addr": "0x3C",
+    "oled_buses": [8],
+    "gmsl_addr": "0x6B",
+    "gmsl_buses": [2, 7],
+    "check_gmsl": true,
+    "oled_text": "N203 A3 PASS"
+  },
+  "can": {
+    "frame_count": 5,
+    "timeout_s": 1.0,
+    "groups": [
+      {"name": "组1 (can0 <-> can1)", "enabled": true, "tx": "can0", "rx": "can1"}
+    ],
+    "profiles": [
+      {"label": "CANFD 1M/5M", "fd": true, "bitrate": 1000000, "dbitrate": 5000000, "enabled": true}
+    ]
+  },
+  "usb": {
+    "expected_usb3_count": 4,
+    "expected_usb2_count": 6,
+    "min_speed_mbps": 5000
+  },
+  "peripherals": {
+    "nvme_dev": "nvme0n1",
+    "modem_5g_keyword": "RM500U-CNV",
+    "expect_wifi": true,
+    "expect_nvme": true,
+    "expect_5g": true
+  }
+}

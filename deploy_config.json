@@ -1,0 +1,13 @@
+{
+  "display_name": "性能测试上位机",
+  "package_name": "jetson-protocol-bench",
+  "exe_name": "Jetson性能测试_Win部署端",
+  "deb_build_script": "build_deb_on_windows.py",
+  "deb_dist_dir": "dist",
+  "exe_dist_dir": "dist",
+  "deb_glob": "*.deb",
+  "remote_install_dir": "/opt/jetson_protocol_bench",
+  "service_name": "jetson-protocol-bench.service",
+  "web_port": 8688,
+  "sync_paths": ["app", "web", "server.py"]
+}

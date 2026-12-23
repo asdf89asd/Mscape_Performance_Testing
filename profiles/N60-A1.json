@@ -1,0 +1,72 @@
+{
+  "model": "N60-A1",
+  "series": "N系列",
+  "product": "N60",
+  "hw_rev": "A1",
+  "description": "N60-A1 量产测试配置（4组DIDO引脚名、2口ttyTHS、GMSL i2c-2、OLED i2c-1）",
+  "gpio": {
+    "mode": "name",
+    "settle_ms": 100,
+    "marquee_delay_ms": 200,
+    "groups": [
+      {"id": 0, "enabled": true, "do_name": "PP.00", "do_num": 440, "di_name": "PCC.01", "di_num": 329},
+      {"id": 1, "enabled": true, "do_name": "PH.06", "do_num": 397, "di_name": "PX.07", "di_num": 469},
+      {"id": 2, "enabled": true, "do_name": "PX.06", "do_num": 468, "di_name": "PCC.03", "di_num": 331},
+      {"id": 3, "enabled": true, "do_name": "PCC.00", "do_num": 328, "di_name": "PR.04", "di_num": 460}
+    ]
+  },
+  "serial": {
+    "baudrate": 115200,
+    "frame_count": 5,
+    "timeout_s": 1.0,
+    "rs485_level": 0,
+    "rs232_level": 1,
+    "gpio_mode": "name",
+    "rs485_groups": [
+      {"name": "组1 (COM1 <-> COM2)", "enabled": true, "port_a": "/dev/ttyTHS1", "gpio_a_name": "PP.06", "gpio_a_num": 446, "port_b": "/dev/ttyTHS0", "gpio_b_name": "PQ.05", "gpio_b_num": 453}
+    ],
+    "rs232_groups": [
+      {"name": "COM1 自回环", "enabled": false, "port": "/dev/ttyTHS1", "gpio_name": "PP.06", "gpio_num": 446}
+    ]
+  },
+  "spi": {
+    "enabled": false,
+    "auto_scan": false,
+    "devices": [],
+    "speed_hz": 2000000,
+    "mode": 0,
+    "sensor": "bme280"
+  },
+  "i2c": {
+    "auto_scan": true,
+    "oled_addr": "0x3C",
+    "oled_buses": [1],
+    "gmsl_addr": "0x6B",
+    "gmsl_buses": [2],
+    "check_gmsl": true,
+    "oled_text": "N60 TEST PASS"
+  },
+  "can": {
+    "frame_count": 5,
+    "timeout_s": 1.0,
+    "groups": [
+      {"name": "组1 (can0 <-> can1)", "enabled": true, "tx": "can0", "rx": "can1"}
+    ],
+    "profiles": [
+      {"label": "CANFD 1M/5M", "fd": true, "bitrate": 1000000, "dbitrate": 5000000, "enabled": true}
+    ]
+  },
+  "usb": {
+    "expected_usb3_count": 2,
+    "expected_usb2_count": 2,
+    "min_speed_mbps": 5000
+  },
+  "peripherals": {
+    "nvme_dev": "nvme0n1",
+    "modem_5g_keyword": "RM500U-CNV",
+    "expect_wifi": true,
+    "expect_nvme": true,
+    "expect_5g": true
+  },
+  "suite_items": ["gpio", "rs485", "i2c", "can", "usb", "audio", "ethernet", "wifi"]
+}
